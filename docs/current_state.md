@@ -1,6 +1,6 @@
 # Current project state
 
-Last updated: 2026-10-28. This is a concise engineering/scientific handoff,
+Last updated: 2026-12-14. This is a concise engineering/scientific handoff,
 not a hardware-certification report. [Documentation map](index.md);
 [historical audit](code_audit.md).
 
@@ -50,6 +50,12 @@ not a hardware-certification report. [Documentation map](index.md);
   collision detection or guaranteed jam escape. ACU remains static, not optimized.
 
 ## Currently working analyses
+
+- The stationary probe example captures long IR packets and file chunks by
+  sender in RAM. Its shell controls reception and saves JSON snapshots through
+  the SDK PFFS streaming API. Sender arrays preserve receive order. File
+  records retain partial data and report whether the full CRC matched.
+  Native and RV32 builds passed, along with all 19 host tests under ASan/UBSan.
 
 - print_log selects `prints`/`csv` by name, resumes existing IDs/allocations,
   and creates missing logs at the first free ID. Ordinary-name collisions and

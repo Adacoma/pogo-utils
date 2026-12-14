@@ -20,6 +20,7 @@ Start with the [project README](../README.md), [getting started](getting_started
 [Heading PID](systems/heading_pid.md) ·
 [Motion and avoidance](systems/motion_and_avoidance.md) ·
 [PFFS and SDK integration](flash_files.md) · [UART transfers and automatic IDs](uart_file_transfer.md) ·
+[Stationary IR probe](../examples/probe/README.md) ·
 [Flash logs](systems/flash_logs.md) ·
 [Lightweight printing](systems/printing.md) ·
 [Neural networks](systems/neural_networks.md) ·

@@ -181,6 +181,15 @@ if(BUILD_TESTING)
         add_test(NAME pffs_transfer COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/test_pffs_transfer.py $<TARGET_FILE:pffs_transfer_bridge>)
         set_tests_properties(pffs_transfer PROPERTIES TIMEOUT 60)
+
+        # Parse a multi-page JSON snapshot read back through the SDK.
+        add_executable(test_probe_capture tests/test_probe_capture.c
+            examples/probe/capture.c ${PFFS_CORE_SOURCES})
+        target_include_directories(test_probe_capture BEFORE PRIVATE
+            ${CMAKE_SOURCE_DIR}/tests/stubs ${CMAKE_SOURCE_DIR})
+        target_compile_definitions(test_probe_capture PRIVATE POGOBOT_PFFS_SIMULATOR)
+        add_test(NAME probe_capture COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/tests/test_probe_json.py $<TARGET_FILE:test_probe_capture>)
     endif()
 
     # The formatting core is standalone: no SDK, flash, LUTs, or libc printf

@@ -1,6 +1,6 @@
 # Examples and public API coverage
 
-This catalog covers all **36** example Makefiles and **45** installed public
+This catalog covers all **37** example Makefiles and **45** installed public
 headers in the current checkout. Each example README explains entry point,
 commands, settings, expected diagnostics, and limitations.
 Read [getting started](getting_started.md) before building; configurations are
@@ -45,6 +45,7 @@ not benchmark datasets.
 | [flash_file_format](../examples/flash_file_format/README.md) | [main.c](../examples/flash_file_format/main.c) | [flash_file.yaml](../conf/flash_file.yaml) | Deliberately recreate empty v4 catalogs without immediately creating a payload file. |
 | [flash_log](../examples/flash_log/README.md) | [main.c](../examples/flash_log/main.c) | [magnetometer.yaml](../conf/magnetometer.yaml) | Separate print/CSV streams with bounded RAM caches and regular page service. |
 | [print_log](../examples/print_log/README.md) | [main.c](../examples/print_log/main.c) | [flash_file.yaml](../conf/flash_file.yaml) | Lightweight integer/fixed-point printf-style flash records with optional terminal mirroring. |
+| [probe](../examples/probe/README.md) | [main.c](../examples/probe/main.c) | [probe.yaml](../conf/probe.yaml) | Stationary IR receiver that groups packets and files by sender and saves JSON to PFFS. |
 
 ## Neural networks
 
