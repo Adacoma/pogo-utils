@@ -12,13 +12,20 @@
 #include <errno.h>
 #include <sys/select.h>
 #include <unistd.h>
+#ifdef PROBE_AUTOTEST_DEMO
+#include "../autotest/runner.h"
+#endif
 #endif
 
 typedef struct {
     probe_capture_t capture;
     bool receiving;
 #ifndef REAL_ROBOT
+#ifdef PROBE_AUTOTEST_DEMO
+    autotest_t autotest;
+#else
     uint8_t demo_phase;
+#endif
 #endif
 } USERDATA;
 DECLARE_USERDATA(USERDATA);
@@ -163,6 +170,18 @@ static void probe_step(void) {
     }
 }
 
+#ifdef PROBE_AUTOTEST_DEMO
+static void demo_init(void) {
+    main_loop_hz = AUTOTEST_HZ;
+    msg_rx_fn = NULL;
+    msg_tx_fn = NULL;
+    autotest_init(&mydata->autotest);
+}
+
+static void demo_step(void) {
+    autotest_step(&mydata->autotest);
+}
+#else
 /* Optional simulator senders send the same tiny file from distinct SDK IDs.
  * The matching scenario uses one probe and two stationary senders. */
 static void demo_init(void) {
@@ -196,6 +215,7 @@ static void demo_step(void) {
     }
     pogobot_infrared_sendLongMessage_omniGen(packet, length);
 }
+#endif
 #endif
 
 int main(void) {

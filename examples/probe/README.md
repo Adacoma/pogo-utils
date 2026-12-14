@@ -52,6 +52,10 @@ object categories and counts, and change `flash_state` to
 `robots` and `use <id>` to select the probe printed by the `probe[ID]>` prompt,
 then run `cat probe.json`.
 
+The [autotest example](../autotest/README.md) can broadcast its diagnostic
+reports to this probe. Build with `PROBE_AUTOTEST_DEMO=1` after cleaning to
+use autotest senders in `conf/probe.yaml`.
+
 ## Send a file from a controller
 
 Use the functions in [protocol.h](protocol.h) to produce the two headers below,

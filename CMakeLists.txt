@@ -199,6 +199,15 @@ if(BUILD_TESTING)
     target_include_directories(test_print_format PRIVATE ${CMAKE_SOURCE_DIR})
     add_test(NAME print_format COMMAND test_print_format)
 
+    # Exercise report saving and recovery from a lost IR chunk using the real probe.
+    add_executable(test_autotest tests/test_autotest.c examples/autotest/runner.c
+        examples/probe/capture.c ${PFFS_CORE_SOURCES})
+    target_include_directories(test_autotest BEFORE PRIVATE
+        ${CMAKE_SOURCE_DIR}/tests/autotest_stubs ${CMAKE_SOURCE_DIR}/tests/stubs ${CMAKE_SOURCE_DIR})
+    target_compile_definitions(test_autotest PRIVATE
+        POGOBOT_PFFS_SIMULATOR AUTOTEST_SAVE=1 AUTOTEST_BROADCAST=1)
+    add_test(NAME autotest_report COMMAND test_autotest)
+
     # Check both formatting-time I/O absence and one-page service limits on
     # the physical NOR branch, without executing firmware or a simulation.
     add_executable(test_print_log_nor tests/test_print_log_nor.c

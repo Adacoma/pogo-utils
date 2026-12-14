@@ -30,6 +30,7 @@ tools/__pycache__/
 *.dylib
 
 # Executables
+examples/autotest/autotest
 examples/probe/probe
 examples/print_log/print_log
 *.exe

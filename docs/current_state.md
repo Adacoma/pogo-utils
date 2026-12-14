@@ -51,6 +51,13 @@ not a hardware-certification report. [Documentation map](index.md);
 
 ## Currently working analyses
 
+- Autotest runs repeated Pogobios-style peripheral checks and records a CSV
+  per robot. Compile-time switches select PFFS saving, repeated IR broadcasts
+  and motor exercise. The probe can collect the same report from each sender.
+  A host fixture checks motor timing, PFFS readback and completion after a
+  dropped IR chunk. All 20 host tests pass under ASan/UBSan. Native and RV32
+  builds passed. Physical readings and loopback need verification on a robot.
+
 - The stationary probe example captures long IR packets and file chunks by
   sender in RAM. Its shell controls reception and saves JSON snapshots through
   the SDK PFFS streaming API. Sender arrays preserve receive order. File
