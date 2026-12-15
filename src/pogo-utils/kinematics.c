@@ -276,7 +276,8 @@ uint32_t diff_drive_kin_heading_age_limit(const ddk_t *ddk) {
 static bool command_valid(const ddk_command_t *command) {
     return command != NULL &&
         (command->mode == DDK_MOTION_STOP || command->mode == DDK_MOTION_FORWARD ||
-         command->mode == DDK_MOTION_PIVOT || command->mode == DDK_MOTION_REVERSE) &&
+         command->mode == DDK_MOTION_PIVOT || command->mode == DDK_MOTION_REVERSE ||
+         command->mode == DDK_MOTION_REVERSE_HOLD) &&
         isfinite(command->forward_ratio) && command->forward_ratio >= 0.0f &&
         command->forward_ratio <= 1.0f && isfinite(command->dtheta_rad);
 }
@@ -292,7 +293,7 @@ ddk_behavior_t diff_drive_kin_step_command(
     }
     diff_drive_kin_publish_heading(ddk, heading);
     if (command->mode == DDK_MOTION_STOP ||
-        ((command->mode == DDK_MOTION_FORWARD || command->mode == DDK_MOTION_REVERSE) &&
+        (command->mode != DDK_MOTION_PIVOT &&
          command->forward_ratio <= ddk->config.stop_epsilon)) {
         /* Intentional inhibit is different from a transient invalid sensor.
          * Cancel the maneuver, keep faults, and reacquire a target on resumption. */
@@ -385,11 +386,12 @@ ddk_behavior_t diff_drive_kin_step_command(
         return ddk->behavior;
     }
     bool pivoting = command->mode == DDK_MOTION_PIVOT && !committing;
-    ddk->v_cmd = pivoting ? 0.0f :
-        (committing ? ddk->wall_output.forward_speed_ratio : command->forward_ratio);
+    bool reverse_hold = command->mode == DDK_MOTION_REVERSE_HOLD && !committing;
+    float power = committing ? ddk->wall_output.forward_speed_ratio : command->forward_ratio;
+    ddk->v_cmd = pivoting || reverse_hold ? 0.0f : power;
     float limit = pivoting ? ddk->pid.config.max_output :
-        calibrated_motors_forward_limit(ddk->v_cmd, ddk->pid.config.max_output);
-    bool use_pid = ddk->config.pid_enabled || committing || pivoting;
+        calibrated_motors_forward_limit(power, ddk->pid.config.max_output);
+    bool use_pid = ddk->config.pid_enabled || committing || pivoting || reverse_hold;
     heading_pid_enable(&ddk->pid, use_pid);
     float steering;
     if (use_pid) {
@@ -407,20 +409,31 @@ ddk_behavior_t diff_drive_kin_step_command(
         ddk->pid_result.status = HEADING_PID_DISABLED;
     }
     ddk->motor_steering = (float)ddk->config.heading_ccw_sign * steering;
-    bool applied = pivoting ?
-        calibrated_motors_apply(&ddk->motors, -ddk->motor_steering, ddk->motor_steering) :
-        calibrated_motors_apply_forward(&ddk->motors, ddk->v_cmd, ddk->motor_steering);
+    bool applied;
+    if (pivoting || reverse_hold) {
+        /* Reversing translation preserves the sign of the wheel difference.
+         * The headroom limit keeps both ratios nonpositive during reverse hold. */
+        float mean = reverse_hold ? -power : 0.0f;
+        applied = calibrated_motors_apply(&ddk->motors,
+            mean - ddk->motor_steering, mean + ddk->motor_steering);
+    } else {
+        applied = calibrated_motors_apply_forward(&ddk->motors, power, ddk->motor_steering);
+    }
     if (!applied) {
         return fail(ddk, DDK_FAULT_MOTOR_CALIBRATION);
     }
+    ddk->behavior = use_pid ? DDK_BEHAVIOR_NORMAL : DDK_BEHAVIOR_PID_DISABLED;
     if (committing) {
         /* Credit ONLY successful commit motor applications. A sensor/PID stop,
          * turning or merely asking WA for a recommendation earns no forward
          * time. This is command duration, not measured travel distance. */
         wall_avoidance_magnetometer_forward_applied(&ddk->wa, now_ms);
+        ddk->behavior = DDK_BEHAVIOR_COMMITTING;
+    } else if (pivoting) {
+        ddk->behavior = DDK_BEHAVIOR_PIVOT;
+    } else if (reverse_hold) {
+        ddk->behavior = DDK_BEHAVIOR_REVERSE;
     }
-    ddk->behavior = committing ? DDK_BEHAVIOR_COMMITTING : (pivoting ? DDK_BEHAVIOR_PIVOT :
-        (use_pid ? DDK_BEHAVIOR_NORMAL : DDK_BEHAVIOR_PID_DISABLED));
     return ddk->behavior;
 }
 

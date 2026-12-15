@@ -20,8 +20,9 @@
  *
  * v_cmd is calibrated MOTOR POWER in [0,1], not m/s or a software PWM duty cycle.
  * L=v-u, R=v+u preserves the normalized mean and cannot reverse in FORWARD mode.
- * REVERSE applies equal negative motor ratios, without PID steering. Full-power
- * forward leaves no steering headroom under the forward-only policy.
+ * REVERSE applies equal negative motor ratios without PID steering.
+ * REVERSE_HOLD uses the same differential steering around a negative mean.
+ * Full power in either direction leaves no room for steering correction.
  * dtheta is a target increment per call, not a rate. It is ignored during
  * avoidance/commit/stops/unavailable-heading ticks, not queued for later.
  *
@@ -37,7 +38,7 @@
 extern "C" {
 #endif
 
-#define DIFF_DRIVE_KINEMATICS_API_VERSION 2
+#define DIFF_DRIVE_KINEMATICS_API_VERSION 3
 #if WALL_AVOIDANCE_MAGNETOMETER_API_VERSION < 3
 #error "Rebuild kinematics with wall_avoidance_magnetometer API v3 or newer"
 #endif
@@ -68,19 +69,20 @@ typedef enum {
     DDK_MOTION_STOP = 0,
     DDK_MOTION_FORWARD,
     DDK_MOTION_PIVOT, /**< Explicit shortest-path heading PID with opposite motors. */
-    DDK_MOTION_REVERSE /**< Equal backward motor ratios; wall actions override. */
+    DDK_MOTION_REVERSE, /**< Equal backward motor ratios; wall actions override. */
+    DDK_MOTION_REVERSE_HOLD /**< Backward power with PID holding the body heading. */
 } ddk_motion_mode_t;
 
 typedef struct {
     ddk_motion_mode_t mode;
-    float forward_ratio;  /**< Power magnitude in FORWARD/REVERSE; zero means STOP. */
+    float forward_ratio;  /**< Power magnitude for forward or backward runs; zero means STOP. */
     float dtheta_rad;     /**< Target increment; REVERSE stores it without PID steering. */
 } ddk_command_t;
 
 typedef calibrated_motors_config_t ddk_motors_t;
 
 typedef struct {
-    bool pid_enabled;       /**< Normal tracking; commit/pivot ALWAYS use PID. */
+    bool pid_enabled;       /**< Forward tracking; commits, pivots and reverse hold always use PID. */
     bool avoidance_enabled;
     uint32_t heading_max_age_ms; /**< Default 500; effective limit also checks PID/WA. */
     float stop_epsilon;     /**< Default 0.02; <=this forward request explicitly stops. */

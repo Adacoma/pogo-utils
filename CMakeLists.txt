@@ -145,6 +145,15 @@ if(BUILD_TESTING)
     add_test(NAME legacy_avoidance COMMAND test_legacy_avoidance)
     set_tests_properties(legacy_avoidance PROPERTIES TIMEOUT 5)
 
+    # Check the run/tumble policy with the actual motion pipeline and fake I/O.
+    add_executable(test_run_and_tumble tests/test_run_and_tumble.c
+        src/pogo-utils/kinematics.c src/pogo-utils/heading_PID.c
+        src/pogo-utils/calibrated_motors.c src/pogo-utils/wall_avoidance_magnetometer.c)
+    target_include_directories(test_run_and_tumble PRIVATE
+        ${CMAKE_SOURCE_DIR}/tests/control_stubs ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(test_run_and_tumble PRIVATE m)
+    add_test(NAME run_and_tumble COMMAND test_run_and_tumble)
+
     add_executable(test_vote_gossip tests/test_vote_gossip.c)
     target_include_directories(test_vote_gossip PRIVATE ${CMAKE_SOURCE_DIR})
     add_test(NAME vote_gossip COMMAND test_vote_gossip)

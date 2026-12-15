@@ -1,6 +1,6 @@
 # Current project state
 
-Last updated: 2026-12-14. This is a concise engineering/scientific handoff,
+Last updated: 2026-12-15. This is a concise engineering/scientific handoff,
 not a hardware-certification report. [Documentation map](index.md);
 [historical audit](code_audit.md).
 
@@ -50,6 +50,12 @@ not a hardware-certification report. [Documentation map](index.md);
   collision detection or guaranteed jam escape. ACU remains static, not optimized.
 
 ## Currently working analyses
+
+- [Run-and-tumble](../examples/run_and_tumble/README.md) combines Pogosim’s
+  timing ranges with flash-loaded heading, two-direction PID runs and timed
+  pivots. Wall avoidance can preempt either phase. The native and RV32 builds
+  and host control fixture pass. Physical turn angles and rear IR coverage
+  still need measurement.
 
 - Autotest runs repeated Pogobios-style peripheral checks and records a CSV
   per robot. Compile-time switches select PFFS saving, repeated IR broadcasts

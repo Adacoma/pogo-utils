@@ -20,7 +20,7 @@ maximum. This preserves nonnegative left/right commands:
 `L=v-u`, `R=v+u`. Actual heading sign is configuration, not implied by
 left/right naming. Motors may slip or stall even with valid power calibration.
 
-## Coordinator API version 2
+## Coordinator API version 3
 
 Keep one `ddk_t` per robot. Obtain defaults, initialize with config, optional
 motor calibration (NULL loads persistent values), and random seed.
@@ -38,11 +38,14 @@ explicit `step_command` interface, and feed IR through
 `publish_heading` optionally updates the cached frame before queued messages;
 it does not acquire a sensor or actuate motors.
 
-Commands distinguish STOP, FORWARD, PIVOT, and REVERSE. Forward speed is
-normalized power in [0,1]; `dtheta_rad` is an increment **per call**, not an
-angular rate. Multiply a rate by a bounded elapsed dt in the application.
-Reverse applies equal backward power without normal PID steering; avoidance
-still has priority. An explicit STOP intentionally cancels maneuvers.
+Commands distinguish STOP, FORWARD, PIVOT, REVERSE, and REVERSE_HOLD.
+Run power is normalized to [0,1]. `dtheta_rad` is a target increment **per call**.
+Multiply a requested angular rate by a bounded elapsed dt in the application.
+REVERSE applies equal backward power for clearance moves. REVERSE_HOLD uses
+PID on the body heading and applies `L=-v-u`, `R=-v+u`, with the same correction
+limit as forward motion. Both report `DDK_BEHAVIOR_REVERSE`. Wall avoidance
+takes priority and plans escape based on threats to the front of the robot.
+An explicit STOP cancels maneuvers.
 
 Targets normally latch from the first usable heading. Absolute
 `set_target` binds to a reference and cannot override an active escape.
@@ -90,8 +93,11 @@ live window before relatching motion. The richer
 [go_straight](../../examples/go_straight/README.md) and collective examples
 provide post-start recovery policy; the small
 [go_straight_simple](../../examples/go_straight_simple/README.md) retains that
-policy with default settings and detailed comments explaining the control flow. The
-[kinematics](../../examples/kinematics/README.md) demo is not the same policy.
+policy with default settings and detailed comments explaining the control flow.
+[Run-and-tumble](../../examples/run_and_tumble/README.md) uses the same motion
+stack for alternating random runs and pivots, with heading hold in both run directions.
+The [kinematics](../../examples/kinematics/README.md) demo illustrates the
+coordinator API on its own.
 
 ## Legacy avoidance
 

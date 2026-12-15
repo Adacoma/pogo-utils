@@ -19,6 +19,7 @@ Start with the [project README](../README.md), [getting started](getting_started
 [Sensing and calibration](systems/sensing_and_calibration.md) ·
 [Heading PID](systems/heading_pid.md) ·
 [Motion and avoidance](systems/motion_and_avoidance.md) ·
+[Run-and-tumble](../examples/run_and_tumble/README.md) ·
 [PFFS and SDK integration](flash_files.md) · [UART transfers and automatic IDs](uart_file_transfer.md) ·
 [Stationary IR probe](../examples/probe/README.md) · [Robot autotest](../examples/autotest/README.md) ·
 [Flash logs](systems/flash_logs.md) ·
