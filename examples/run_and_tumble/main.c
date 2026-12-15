@@ -14,6 +14,9 @@
 #ifndef RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR
 #define RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR 1
 #endif
+#ifndef RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT
+#define RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT 50u
+#endif
 
 /* Runs allow time to travel on one heading. Tumbles use the original Pogosim
  * example's one-wheel turn at a bounded fraction of the calibrated power. */
@@ -23,6 +26,7 @@ static uint32_t tumble_duration_min = 350u;
 static uint32_t tumble_duration_max = 850u;
 static float tumble_power_ratio = 0.65f;
 static bool enable_backward_dir = RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR;
+static uint32_t backward_dir_percent = RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT;
 
 enum { WARMING, ACTIVE, RECOVERING, FATAL };
 enum { RUN, TUMBLE, SETTLE };
@@ -62,7 +66,10 @@ static bool duration_range_valid(uint32_t min_ms, uint32_t max_ms) {
 
 static void start_run(bool choose_direction) {
     mydata->motion_phase = RUN;
-    mydata->backward = choose_direction && enable_backward_dir && (random_word() & 1u);
+    /* Draw once for each run after a tumble. Startup and escape runs pass
+     * false to begin forward regardless of the configured probability. */
+    mydata->backward = choose_direction && enable_backward_dir &&
+        random_word() % 100u < backward_dir_percent;
     mydata->remaining_ms = run_duration_min +
         random_word() % (run_duration_max - run_duration_min + 1u);
 }
@@ -107,6 +114,7 @@ void user_init(void) {
     magnetometer_calibration_metadata_t calibration;
     if (!duration_range_valid(run_duration_min, run_duration_max) ||
         !duration_range_valid(tumble_duration_min, tumble_duration_max) ||
+        backward_dir_percent > 100u ||
         magnetometer_calibration_flash_load(&mydata->heading, &calibration) !=
             MAGNETOMETER_CALIBRATION_FLASH_OK) {
         startup_failed();
@@ -238,6 +246,7 @@ static void global_setup(void) {
     init_from_configuration(tumble_duration_max);
     init_from_configuration(tumble_power_ratio);
     init_from_configuration(enable_backward_dir);
+    init_from_configuration(backward_dir_percent);
 }
 #endif
 

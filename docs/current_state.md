@@ -53,7 +53,8 @@ not a hardware-certification report. [Documentation map](index.md);
 
 - [Run-and-tumble](../examples/run_and_tumble/README.md) uses longer PID runs
   in both directions, timed one-wheel turns, and a fresh heading window before
-  motion resumes. Wall avoidance can preempt either phase. The native and RV32
+  motion resumes. A per-run backward probability defaults to 50%. Wall
+  avoidance can preempt either phase. The native and RV32
   builds and host control fixture pass. In a 40-second Pogosim comparison
   with four robots and seed 0, average time moving at 15 mm/s or faster while
   turning below 0.25 rad/s rose from about 18 to 29 seconds per robot. Physical

@@ -213,5 +213,34 @@ int main(void) {
     tick();
     assert(state.drive.behavior == DDK_BEHAVIOR_COMMITTING);
     assert(state.motion_phase == RUN && !state.backward && !state.phase_applied);
+
+    /* Check endpoint probabilities, the master switch and forced-forward runs. */
+    enable_backward_dir = true;
+    backward_dir_percent = 0u;
+    start_run(true);
+    assert(!state.backward);
+    backward_dir_percent = 100u;
+    start_run(true);
+    assert(state.backward);
+    start_run(false);
+    assert(!state.backward);
+    enable_backward_dir = false;
+    start_run(true);
+    assert(!state.backward);
+
+    /* A fixed RNG stream exercises an intermediate probability reproducibly. */
+    enable_backward_dir = true;
+    backward_dir_percent = 20u;
+    state.rng = 1u;
+    unsigned backward_runs = 0;
+    for (unsigned i = 0; i < 1000; ++i) {
+        start_run(true);
+        backward_runs += state.backward;
+    }
+    assert(backward_runs >= 160u && backward_runs <= 240u);
+
+    backward_dir_percent = 101u;
+    user_init();
+    assert(state.lifecycle == FATAL && motor_power[0] == 0 && motor_power[1] == 0);
     return 0;
 }

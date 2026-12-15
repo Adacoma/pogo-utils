@@ -45,13 +45,18 @@ on that robot. Build `build/bin/firmware.bin` in the example directory using
 | `tumble_duration_min` / `tumble_duration_max` | 350–850 ms |
 | `tumble_power_ratio` | 0.65 of the active wheel’s calibrated power |
 | `enable_backward_dir` | `true` |
+| `backward_dir_percent` | `50` |
 
-Set `enable_backward_dir: false` in [the scenario](../../conf/run_and_tumble.yaml)
-for forward-only runs. For firmware, build with
-`POGOBIN_CPPFLAGS=-DRUN_AND_TUMBLE_ENABLE_BACKWARD_DIR=0`. Rebuild from clean
-when changing compiler flags. The [controller source](main.c) defines the
-firmware duration ranges. Draws within a range are inclusive and phase changes
-take place on the 20 Hz control ticks.
+Set `backward_dir_percent: 20` in [the scenario](../../conf/run_and_tumble.yaml)
+to choose backward on about one in five runs after a tumble. The parameter
+accepts integers from 0 to 100. A rear wall can still switch a run forward,
+and the first run after startup, recovery, or a wall escape always starts
+forward. Set `enable_backward_dir: false` to disable backward runs entirely.
+For firmware, build with `POGOBIN_CPPFLAGS=-DRUN_AND_TUMBLE_BACKWARD_DIR_PERCENT=20`
+or use `-DRUN_AND_TUMBLE_ENABLE_BACKWARD_DIR=0` to disable them. Rebuild from
+clean when changing compiler flags. The [controller source](main.c) defines
+the firmware duration ranges. Draws within a range are inclusive and phase
+changes take place on the 20 Hz control ticks.
 
 The LED is green for forward runs, cyan for backward runs, red for tumbles,
 and blue during wall avoidance. Amber indicates heading acquisition, settling
