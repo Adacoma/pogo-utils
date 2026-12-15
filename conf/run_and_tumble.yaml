@@ -38,10 +38,11 @@ objects:
             rate: 1.0
 
 parameters:
-    run_duration_min: 200        # milliseconds
-    run_duration_max: 1200
-    tumble_duration_min: 100
-    tumble_duration_max: 1100
+    run_duration_min: 1500      # milliseconds
+    run_duration_max: 3500
+    tumble_duration_min: 350
+    tumble_duration_max: 850
+    tumble_power_ratio: 0.65
     enable_backward_dir: true
 
 flash_state:

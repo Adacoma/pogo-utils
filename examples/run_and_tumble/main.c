@@ -1,6 +1,6 @@
 /**
  * @file main.c
- * @brief Random straight runs and timed pivots with magnetometer PID and active walls.
+ * @brief Random straight runs and timed swing turns with magnetometer PID and active walls.
  *
  * The application picks phases and headings. The same coordinator as
  * go_straight owns the motors and can preempt either phase to avoid a wall.
@@ -15,15 +15,17 @@
 #define RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR 1
 #endif
 
-/* Millisecond ranges from Pogosim's run_and_tumble. Simulator settings are
- * shared constants after global setup. Live state belongs to each robot. */
-static uint32_t run_duration_min = 200u;
-static uint32_t run_duration_max = 1200u;
-static uint32_t tumble_duration_min = 100u;
-static uint32_t tumble_duration_max = 1100u;
+/* Runs allow time to travel on one heading. Tumbles use the original Pogosim
+ * example's one-wheel turn at a bounded fraction of the calibrated power. */
+static uint32_t run_duration_min = 1500u;
+static uint32_t run_duration_max = 3500u;
+static uint32_t tumble_duration_min = 350u;
+static uint32_t tumble_duration_max = 850u;
+static float tumble_power_ratio = 0.65f;
 static bool enable_backward_dir = RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR;
 
 enum { WARMING, ACTIVE, RECOVERING, FATAL };
+enum { RUN, TUMBLE, SETTLE };
 
 typedef struct {
     ddk_t drive;
@@ -34,7 +36,9 @@ typedef struct {
     uint32_t last_step_ms;
     uint32_t remaining_ms; /* Time left in the current run or tumble. */
     uint8_t lifecycle;
-    int8_t tumble_sign; /* Zero for a run; otherwise turn in this heading direction. */
+    uint8_t motion_phase;
+    uint8_t settled_samples; /* Fresh samples acquired with the turn motors stopped. */
+    int8_t tumble_sign; /* Turn direction in the reported heading convention. */
     bool backward;
     bool phase_applied; /* The last motor command belonged to this phase. */
 } USERDATA;
@@ -57,21 +61,21 @@ static bool duration_range_valid(uint32_t min_ms, uint32_t max_ms) {
 }
 
 static void start_run(bool choose_direction) {
-    mydata->tumble_sign = 0;
+    mydata->motion_phase = RUN;
     mydata->backward = choose_direction && enable_backward_dir && (random_word() & 1u);
     mydata->remaining_ms = run_duration_min +
         random_word() % (run_duration_max - run_duration_min + 1u);
-    /* The next applied run should hold the measured heading after the pivot.
-     * Clear the old pivot target and its PID history together. */
-    heading_pid_clear_target(&mydata->drive.pid);
 }
 
 static void advance_phase(uint32_t elapsed_ms) {
     if (elapsed_ms < mydata->remaining_ms) {
         mydata->remaining_ms -= elapsed_ms;
-    } else if (mydata->tumble_sign != 0) {
-        start_run(true);
+    } else if (mydata->motion_phase == TUMBLE) {
+        mydata->motion_phase = SETTLE;
+        mydata->settled_samples = 0;
     } else {
+        mydata->motion_phase = TUMBLE;
+        mydata->backward = false;
         mydata->tumble_sign = (random_word() & 1u) ? 1 : -1;
         mydata->remaining_ms = tumble_duration_min +
             random_word() % (tumble_duration_max - tumble_duration_min + 1u);
@@ -120,7 +124,9 @@ void user_init(void) {
         calibration.heading_ccw_sign : 1;
     /* NULL loads persistent motor calibration. Use the same PID and active
      * wall defaults as go_straight_simple. The mission only reads flash. */
-    if (!diff_drive_kin_init(&mydata->drive, &config, NULL, mydata->rng)) {
+    if (!isfinite(tumble_power_ratio) || tumble_power_ratio <= config.stop_epsilon ||
+        tumble_power_ratio > 1.0f ||
+        !diff_drive_kin_init(&mydata->drive, &config, NULL, mydata->rng)) {
         startup_failed();
         return;
     }
@@ -161,8 +167,17 @@ void user_step(void) {
      * heading. Bound credit after a scheduling delay to two nominal ticks. */
     uint32_t elapsed = now - mydata->last_step_ms;
     mydata->last_step_ms = now;
-    if (mydata->phase_applied && usable)
-        advance_phase(elapsed > 100u ? 100u : elapsed);
+    if (mydata->phase_applied && usable) {
+        if (mydata->motion_phase != SETTLE) {
+            advance_phase(elapsed > 100u ? 100u : elapsed);
+        } else if (heading_time_is_newer(sample.sample_ms, drive->heading.sample_ms) &&
+                   ++mydata->settled_samples >= MAGNETOMETER_HEADING_WINDOW) {
+            /* Relatch from a window filled after the stop. This prevents a
+             * delayed tumble heading from making the wheels steer back. */
+            heading_pid_clear_target(&drive->pid);
+            start_run(true);
+        }
+    }
 
     /* The wall planner looks ahead. Rear IR evidence is enough to give up a
      * backward run; switching forward still leaves wall arbitration active. */
@@ -172,16 +187,15 @@ void user_step(void) {
     ddk_command_t command = { .mode = DDK_MOTION_FORWARD,
         .forward_ratio = (float)motorHalf / (float)motorFull, .dtheta_rad = 0.0f };
     ddk_behavior_t expected = DDK_BEHAVIOR_NORMAL;
-    if (mydata->tumble_sign != 0) {
-        command.mode = DDK_MOTION_PIVOT;
-        expected = DDK_BEHAVIOR_PIVOT;
-        if (usable) {
-            /* Keep a small lead in the chosen direction. A stalled or
-             * interrupted pivot cannot build up an unbounded target error. */
-            float target = drive->pid.target_valid ? drive->pid.target_rad : sample.angle_rad;
-            command.dtheta_rad = heading_wrap_pi(sample.angle_rad - target +
-                                               0.6f * (float)mydata->tumble_sign);
-        }
+    if (mydata->motion_phase == TUMBLE) {
+        command.mode = DDK_MOTION_SWING_TURN;
+        command.forward_ratio = tumble_power_ratio;
+        command.dtheta_rad = (float)mydata->tumble_sign;
+        expected = DDK_BEHAVIOR_SWING_TURN;
+    } else if (mydata->motion_phase == SETTLE) {
+        command.mode = DDK_MOTION_PAUSE;
+        command.forward_ratio = 0.0f;
+        expected = DDK_BEHAVIOR_STOPPED;
     } else if (mydata->backward) {
         command.mode = DDK_MOTION_REVERSE_HOLD;
         expected = DDK_BEHAVIOR_REVERSE;
@@ -190,6 +204,8 @@ void user_step(void) {
     /* Pass unavailable samples through so the wall watchdog keeps running. */
     ddk_behavior_t behavior = diff_drive_kin_step_command(drive, &command, &sample, now);
     mydata->phase_applied = behavior == expected;
+    if (mydata->motion_phase == SETTLE && !mydata->phase_applied)
+        mydata->settled_samples = 0;
     if (behavior == DDK_BEHAVIOR_FAULT) {
         diff_drive_kin_reset(drive);
         magnetometer_heading_detection_reset_filter(&mydata->heading);
@@ -199,10 +215,15 @@ void user_step(void) {
     } else if (diff_drive_kin_is_avoiding(drive)) {
         /* Finish a run forward after the planner has turned away from a wall. */
         mydata->backward = false;
+        if (behavior == DDK_BEHAVIOR_COMMITTING && mydata->motion_phase != RUN) {
+            /* The wall turn replaces the tumble. Keep the planner's fresh
+             * escape heading and begin a forward run after its commit. */
+            start_run(false);
+        }
         pogobot_led_setColor(0, 0, 255);
-    } else if (behavior == DDK_BEHAVIOR_PIVOT) {
+    } else if (behavior == DDK_BEHAVIOR_SWING_TURN) {
         pogobot_led_setColor(255, 0, 0);
-    } else if (mydata->phase_applied) {
+    } else if (mydata->phase_applied && mydata->motion_phase == RUN) {
         pogobot_led_setColor(0, 255, mydata->backward ? 255 : 0);
     } else {
         pogobot_led_setColor(255, 128, 0);
@@ -215,6 +236,7 @@ static void global_setup(void) {
     init_from_configuration(run_duration_max);
     init_from_configuration(tumble_duration_min);
     init_from_configuration(tumble_duration_max);
+    init_from_configuration(tumble_power_ratio);
     init_from_configuration(enable_backward_dir);
 }
 #endif

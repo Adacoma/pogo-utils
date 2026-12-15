@@ -20,7 +20,7 @@ maximum. This preserves nonnegative left/right commands:
 `L=v-u`, `R=v+u`. Actual heading sign is configuration, not implied by
 left/right naming. Motors may slip or stall even with valid power calibration.
 
-## Coordinator API version 3
+## Coordinator API version 4
 
 Keep one `ddk_t` per robot. Obtain defaults, initialize with config, optional
 motor calibration (NULL loads persistent values), and random seed.
@@ -38,14 +38,16 @@ explicit `step_command` interface, and feed IR through
 `publish_heading` optionally updates the cached frame before queued messages;
 it does not acquire a sensor or actuate motors.
 
-Commands distinguish STOP, FORWARD, PIVOT, REVERSE, and REVERSE_HOLD.
-Run power is normalized to [0,1]. `dtheta_rad` is a target increment **per call**.
-Multiply a requested angular rate by a bounded elapsed dt in the application.
+Run power is normalized to [0,1]. For heading targets, `dtheta_rad` is an
+increment **per call**. Multiply a requested angular rate by a bounded elapsed
+dt in the application. PIVOT uses PID to turn with opposite motor commands.
 REVERSE applies equal backward power for clearance moves. REVERSE_HOLD uses
 PID on the body heading and applies `L=-v-u`, `R=-v+u`, with the same correction
-limit as forward motion. Both report `DDK_BEHAVIOR_REVERSE`. Wall avoidance
-takes priority and plans escape based on threats to the front of the robot.
-An explicit STOP cancels maneuvers.
+limit as forward motion. Both report `DDK_BEHAVIOR_REVERSE`.
+SWING_TURN uses the sign of `dtheta_rad` to choose one wheel to power forward
+at `forward_ratio`. It leaves turn timing to the application. PAUSE stops
+nominal motion and keeps wall avoidance active. An explicit STOP cancels
+maneuvers. Wall avoidance takes priority over run, turn, and pause commands.
 
 Targets normally latch from the first usable heading. Absolute
 `set_target` binds to a reference and cannot override an active escape.
@@ -95,7 +97,7 @@ provide post-start recovery policy; the small
 [go_straight_simple](../../examples/go_straight_simple/README.md) retains that
 policy with default settings and detailed comments explaining the control flow.
 [Run-and-tumble](../../examples/run_and_tumble/README.md) uses the same motion
-stack for alternating random runs and pivots, with heading hold in both run directions.
+stack for alternating random runs and one-wheel turns, with heading hold in both run directions.
 The [kinematics](../../examples/kinematics/README.md) demo illustrates the
 coordinator API on its own.
 

@@ -38,7 +38,7 @@
 extern "C" {
 #endif
 
-#define DIFF_DRIVE_KINEMATICS_API_VERSION 3
+#define DIFF_DRIVE_KINEMATICS_API_VERSION 4
 #if WALL_AVOIDANCE_MAGNETOMETER_API_VERSION < 3
 #error "Rebuild kinematics with wall_avoidance_magnetometer API v3 or newer"
 #endif
@@ -54,7 +54,8 @@ typedef enum {
     DDK_BEHAVIOR_REFERENCE_CHANGED,
     DDK_BEHAVIOR_FAULT,
     DDK_BEHAVIOR_PIVOT,
-    DDK_BEHAVIOR_REVERSE
+    DDK_BEHAVIOR_REVERSE,
+    DDK_BEHAVIOR_SWING_TURN /**< One wheel commanded forward. */
 } ddk_behavior_t;
 
 typedef enum {
@@ -70,13 +71,17 @@ typedef enum {
     DDK_MOTION_FORWARD,
     DDK_MOTION_PIVOT, /**< Explicit shortest-path heading PID with opposite motors. */
     DDK_MOTION_REVERSE, /**< Equal backward motor ratios; wall actions override. */
-    DDK_MOTION_REVERSE_HOLD /**< Backward power with PID holding the body heading. */
+    DDK_MOTION_REVERSE_HOLD, /**< Backward power with PID holding the body heading. */
+    DDK_MOTION_SWING_TURN, /**< Fixed-power turn with one wheel forward. */
+    DDK_MOTION_PAUSE /**< Stop nominal motion while keeping wall avoidance active. */
 } ddk_motion_mode_t;
 
 typedef struct {
     ddk_motion_mode_t mode;
-    float forward_ratio;  /**< Power magnitude for forward or backward runs; zero means STOP. */
-    float dtheta_rad;     /**< Target increment; REVERSE stores it without PID steering. */
+    float forward_ratio;  /**< Power magnitude for runs and swing turns. */
+    /** Target increment. For SWING_TURN only its sign selects the turn direction
+     * in the heading convention; zero holds both wheels stopped. */
+    float dtheta_rad;
 } ddk_command_t;
 
 typedef calibrated_motors_config_t ddk_motors_t;

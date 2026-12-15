@@ -277,7 +277,8 @@ static bool command_valid(const ddk_command_t *command) {
     return command != NULL &&
         (command->mode == DDK_MOTION_STOP || command->mode == DDK_MOTION_FORWARD ||
          command->mode == DDK_MOTION_PIVOT || command->mode == DDK_MOTION_REVERSE ||
-         command->mode == DDK_MOTION_REVERSE_HOLD) &&
+         command->mode == DDK_MOTION_REVERSE_HOLD || command->mode == DDK_MOTION_SWING_TURN ||
+         command->mode == DDK_MOTION_PAUSE) &&
         isfinite(command->forward_ratio) && command->forward_ratio >= 0.0f &&
         command->forward_ratio <= 1.0f && isfinite(command->dtheta_rad);
 }
@@ -293,7 +294,8 @@ ddk_behavior_t diff_drive_kin_step_command(
     }
     diff_drive_kin_publish_heading(ddk, heading);
     if (command->mode == DDK_MOTION_STOP ||
-        (command->mode != DDK_MOTION_PIVOT &&
+        (command->mode != DDK_MOTION_PIVOT && command->mode != DDK_MOTION_PAUSE &&
+         command->mode != DDK_MOTION_SWING_TURN &&
          command->forward_ratio <= ddk->config.stop_epsilon)) {
         /* Intentional inhibit is different from a transient invalid sensor.
          * Cancel the maneuver, keep faults, and reacquire a target on resumption. */
@@ -355,6 +357,31 @@ ddk_behavior_t diff_drive_kin_step_command(
         return ddk->behavior;
     }
     bool committing = ddk->wall_output.action == WA_MAGNETOMETER_ACTION_FORWARD_COMMIT;
+    if (!committing) {
+        if (command->mode == DDK_MOTION_PAUSE ||
+            (command->mode == DDK_MOTION_SWING_TURN &&
+             (command->dtheta_rad == 0.0f || command->forward_ratio <= ddk->config.stop_epsilon))) {
+            /* A requested pause stops the motors without discarding wall observations. */
+            return stopped(ddk, DDK_BEHAVIOR_STOPPED);
+        }
+        if (command->mode == DDK_MOTION_SWING_TURN) {
+            /* A timed tumble holds one motor command throughout the turn. Use
+             * calibrated forward power and convert heading sign to wheel choice. */
+            heading_pid_reset(&ddk->pid);
+            ddk->pid_result.steering = 0.0f;
+            ddk->pid_result.status = HEADING_PID_UNAVAILABLE;
+            ddk->v_cmd = 0.0f;
+            bool right_wheel = (command->dtheta_rad > 0.0f) == (ddk->config.heading_ccw_sign > 0);
+            float power = command->forward_ratio;
+            ddk->motor_steering = (right_wheel ? 0.5f : -0.5f) * power;
+            if (!calibrated_motors_apply(&ddk->motors, right_wheel ? 0.0f : power,
+                                        right_wheel ? power : 0.0f)) {
+                return fail(ddk, DDK_FAULT_MOTOR_CALIBRATION);
+            }
+            ddk->behavior = DDK_BEHAVIOR_SWING_TURN;
+            return ddk->behavior;
+        }
+    }
     if (committing && ddk->wall_output.new_heading_target) {
         heading_pid_clear_target(&ddk->pid);
         (void)heading_pid_set_target(&ddk->pid, ddk->wall_output.target_heading_rad, input.reference_id);

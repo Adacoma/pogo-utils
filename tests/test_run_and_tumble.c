@@ -93,13 +93,34 @@ int main(void) {
     assert(state.drive.behavior == DDK_BEHAVIOR_NORMAL);
     for (unsigned i = 0; i < 4; ++i)
         tick();
-    assert(state.drive.behavior == DDK_BEHAVIOR_PIVOT);
-    assert(state.drive.motors.left_ratio * state.drive.motors.right_ratio < 0.0f);
+    assert(state.drive.behavior == DDK_BEHAVIOR_SWING_TURN);
+    float left = state.drive.motors.left_ratio;
+    float right = state.drive.motors.right_ratio;
+    assert((left == 0.0f && right == tumble_power_ratio) ||
+           (left == tumble_power_ratio && right == 0.0f));
+    assert((state.tumble_sign > 0) == (left > 0.0f)); /* Stored heading sign is -1. */
+    /* A large change in measured heading cannot make this turn hunt or reverse. */
+    angle = 0.85f;
+    tick();
+    assert(state.drive.behavior == DDK_BEHAVIOR_SWING_TURN);
+    assert(state.drive.motors.left_ratio == left && state.drive.motors.right_ratio == right);
+    tick();
+    assert(state.motion_phase == SETTLE && state.drive.behavior == DDK_BEHAVIOR_STOPPED);
+    /* Repeated snapshots do not count toward the new heading window. */
+    user_step();
+    assert(state.settled_samples == 0);
+    angle = 1.0f;
+    for (unsigned i = 1; i < MAGNETOMETER_HEADING_WINDOW; ++i) {
+        tick();
+        assert(motor_power[0] == 0 && motor_power[1] == 0);
+    }
+    tick();
+    assert(state.motion_phase == RUN && state.drive.pid.target_rad == angle);
 
     for (unsigned i = 0; i < 150 && state.drive.behavior != DDK_BEHAVIOR_REVERSE; ++i)
         tick();
     assert(state.drive.behavior == DDK_BEHAVIOR_REVERSE);
-    angle = 0.1f;
+    angle += 0.1f;
     tick();
     /* With steering sign -1 a positive heading drift requires the right
      * wheel to reverse more slowly than the left wheel. */
@@ -171,5 +192,26 @@ int main(void) {
     assert(diff_drive_kin_step_command(&state.drive, &reverse, &sample, test_robot_time) ==
            DDK_BEHAVIOR_AVOIDANCE);
     assert(motor_power[0] == 0 && motor_power[1] == 0);
+
+    /* A settling pause preserves rear evidence and allows the front-wall
+     * maneuver to take control. The escape replaces the interrupted tumble. */
+    state.motion_phase = SETTLE;
+    state.phase_applied = true;
+    state.settled_samples = 1u;
+    wall(ir_back);
+    tick();
+    assert(state.drive.behavior == DDK_BEHAVIOR_AVOIDANCE && state.settled_samples == 0u);
+    assert(wall_avoidance_magnetometer_face_active(&state.drive.wa, ir_back, test_robot_time));
+    wall(ir_front);
+    tick();
+    assert(state.drive.wa.phase == WA_MAGNETOMETER_TURNING);
+    /* Force the planner past turn settling so we can exercise the handoff. */
+    state.drive.wa.phase = WA_MAGNETOMETER_SETTLING;
+    state.drive.wa.phase_started_ms = test_robot_time - state.drive.wa.config.settle_ms;
+    state.drive.wa.settle_count = state.drive.wa.config.settle_samples;
+    state.drive.wa.stable_count = state.drive.wa.config.stable_samples;
+    tick();
+    assert(state.drive.behavior == DDK_BEHAVIOR_COMMITTING);
+    assert(state.motion_phase == RUN && !state.backward && !state.phase_applied);
     return 0;
 }
