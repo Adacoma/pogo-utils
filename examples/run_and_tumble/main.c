@@ -20,8 +20,8 @@
 
 /* Runs allow time to travel on one heading. Tumbles use the original Pogosim
  * example's one-wheel turn at a bounded fraction of the calibrated power. */
-static uint32_t run_duration_min = 3500u;
-static uint32_t run_duration_max = 7500u;
+static uint32_t run_duration_min = 1500u;
+static uint32_t run_duration_max = 3500u;
 static uint32_t tumble_duration_min = 350u;
 static uint32_t tumble_duration_max = 850u;
 static float tumble_power_ratio = 0.35f;
