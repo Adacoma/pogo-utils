@@ -15,16 +15,16 @@
 #define RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR 1
 #endif
 #ifndef RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT
-#define RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT 50u
+#define RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT 20u
 #endif
 
 /* Runs allow time to travel on one heading. Tumbles use the original Pogosim
  * example's one-wheel turn at a bounded fraction of the calibrated power. */
-static uint32_t run_duration_min = 1500u;
-static uint32_t run_duration_max = 3500u;
+static uint32_t run_duration_min = 3500u;
+static uint32_t run_duration_max = 7500u;
 static uint32_t tumble_duration_min = 350u;
 static uint32_t tumble_duration_max = 850u;
-static float tumble_power_ratio = 0.65f;
+static float tumble_power_ratio = 0.35f;
 static bool enable_backward_dir = RUN_AND_TUMBLE_ENABLE_BACKWARD_DIR;
 static uint32_t backward_dir_percent = RUN_AND_TUMBLE_BACKWARD_DIR_PERCENT;
 
